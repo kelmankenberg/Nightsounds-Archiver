@@ -267,9 +267,53 @@ ApplicationWindow {
                                     onClicked: backend.download_selected()
                                 }
                                 Button {
-                                    text: win.program.transcript ? qsTr("Transcript saved") : qsTr("Transcribe")
+                                    id: transcribeButton
+                                    text: backend.transcribing ? qsTr("Transcribing…") :
+                                          win.program.transcript ? qsTr("Transcript saved") : qsTr("Transcribe")
                                     enabled: !backend.busy && !!win.program.audio_path && !win.program.transcript
                                     onClicked: backend.transcribe_selected()
+                                    contentItem: Item {
+                                        implicitWidth: transcriptionContent.implicitWidth
+                                        implicitHeight: transcriptionContent.implicitHeight
+                                        Row {
+                                            id: transcriptionContent
+                                            anchors.centerIn: parent
+                                            spacing: 8
+                                            Canvas {
+                                                id: transcriptionSpinner
+                                                objectName: "transcriptionSpinner"
+                                                width: 18
+                                                height: 18
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                property bool running: backend.transcribing
+                                                property color ringColor: colors.accent
+                                                visible: running
+                                                onRingColorChanged: requestPaint()
+                                                onPaint: {
+                                                    const ctx = getContext("2d")
+                                                    ctx.clearRect(0, 0, width, height)
+                                                    ctx.beginPath()
+                                                    ctx.arc(width / 2, height / 2, 6, -Math.PI / 2, Math.PI)
+                                                    ctx.lineWidth = 2.5
+                                                    ctx.lineCap = "round"
+                                                    ctx.strokeStyle = ringColor
+                                                    ctx.stroke()
+                                                }
+                                                NumberAnimation on rotation {
+                                                    from: 0
+                                                    to: 360
+                                                    duration: 850
+                                                    loops: Animation.Infinite
+                                                    running: transcriptionSpinner.running
+                                                }
+                                            }
+                                            Label {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: transcribeButton.text
+                                                color: transcribeButton.enabled ? colors.foreground : colors.dark_foreground
+                                            }
+                                        }
+                                    }
                                 }
                                 Item { Layout.fillWidth: true }
                             }

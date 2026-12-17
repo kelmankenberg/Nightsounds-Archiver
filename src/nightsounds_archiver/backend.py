@@ -45,6 +45,7 @@ class Backend(QObject):
         existing = self.catalog.programs()
         self._selected_id = existing[0]["id"] if existing else 0
         self._busy = False
+        self._transcribing_id = 0
         self._status = "Your private broadcast catalog."
         self._error = ""
         self._worker = None
@@ -61,6 +62,10 @@ class Backend(QObject):
     def busy(self):
         return self._busy
 
+    @Property(bool, notify=changed)
+    def transcribing(self):
+        return bool(self._transcribing_id and self._transcribing_id == self._selected_id)
+
     @Property(str, notify=changed)
     def status(self):
         return self._status
@@ -75,10 +80,11 @@ class Backend(QObject):
         self._selected_id = program_id
         self.changed.emit()
 
-    def _start(self, message, function, on_success):
+    def _start(self, message, function, on_success, transcribing_id=0):
         if self._busy:
             return
         self._busy = True
+        self._transcribing_id = transcribing_id
         self._status = message
         self._error = ""
         self.changed.emit()
@@ -91,11 +97,13 @@ class Backend(QObject):
                 self._error = str(error) or type(error).__name__
                 self._status = "The operation could not be completed."
             self._busy = False
+            self._transcribing_id = 0
             self._worker = None
             self.changed.emit()
 
         def fail(message):
             self._busy = False
+            self._transcribing_id = 0
             self._worker = None
             self._error = message
             self._status = "The operation could not be completed."
@@ -151,6 +159,7 @@ class Backend(QObject):
             "Transcribing locally with Whisper. This may take a while…",
             lambda: transcribe(Path(program["audio_path"])),
             lambda text: self._save_transcript(program["id"], text),
+            transcribing_id=program["id"],
         )
 
     def _save_transcript(self, program_id, text):
